@@ -30,44 +30,22 @@ if hasattr(sys.stdout, "reconfigure"):
 RULES_ROOT = Path(__file__).resolve().parent.parent
 
 MAPPING = [
-    ("AI_README.md", "AI_README.md"),
+    ("02-project/agents.md.template", "AGENTS.md"),
     ("02-project/CLAUDE.md.template", "CLAUDE.md"),
-    ("02-project/agents.md.template", "agents.md"),
-    ("02-project/development.md.template", "docs/active/development.md"),
-    ("02-project/项目概览.template.md", "docs/00-项目概览.md"),
-    ("02-project/docs/01-需求分析.template.md", "docs/01-需求分析.md"),
-    ("02-project/docs/02-范围与边界.template.md", "docs/02-范围与边界.md"),
-    ("02-project/docs/03-业务规则与状态机.template.md", "docs/03-业务规则与状态机.md"),
-    ("02-project/docs/04-工程结构与规范.template.md", "docs/04-工程结构与规范.md"),
-    ("02-project/docs/05-技术验证清单.template.md", "docs/05-技术验证清单.md"),
-    ("02-project/docs/06-阶段评审记录.template.md", "docs/06-阶段评审记录.md"),
-    ("02-project/任务池.template.md", "docs/09-任务池.md"),
-    ("03-records/00-编号规范.md", "docs/编号规范.md"),
-    ("03-records/01-进度追踪.template.md", "docs/90-进度追踪.md"),
-    ("03-records/02-开发日志.template.md", "docs/93-开发日志.md"),
-    ("03-records/03-变更记录.template.md", "docs/92-变更记录.md"),
-    ("03-records/04-风险登记册.template.md", "docs/91-风险登记册.md"),
-    ("03-records/05-防复发规则.template.md", "tasks/lessons.md"),
-    ("03-records/06-上下文声明.template.md", "docs/active/context-declarations.md"),
+    ("03-records/01-进度追踪.template.md", "docs/progress.md"),
+    ("03-records/02-开发日志.template.md", "docs/dev-log.md"),
 ]
 
 A_VARS = [
-    ("PROJECT_NAME", "name", "项目名", "My Project"),
-    ("PROJECT_POSITIONING", "positioning", "一句话定位", "面向团队内部的工具"),
-    ("PROJECT_GOAL", "goal", "主线目标（要做什么）", "把重复流程自动化，降低出错率"),
-    ("MAIN_LINE_TYPE", "main_line_type", "主线类型（从零新建 / 优化改造）", "优化/改造"),
-    ("PROJECT_BOUNDARY", "boundary", "项目边界 / 不做的事", "只支持本地运行；不处理敏感数据"),
-    ("TECH_STACK", "stack", "技术栈", "Python >=3.10 + pytest"),
+    ("PROJECT_NAME", "name", "项目名", "My Agent"),
+    ("PROJECT_POSITIONING", "positioning", "一句话定位", "面向个人使用的 Agent 工具"),
+    ("PROJECT_GOAL", "goal", "当前项目目标", "逐步完成一个可实际使用的 Agent 场景"),
+    ("PROJECT_BOUNDARY", "boundary", "项目边界 / 暂不做", "只实现进度矩阵中确认的任务"),
+    ("TECH_STACK", "stack", "技术栈", "Python >=3.10"),
     ("BUILD_TOOL", "build", "包管理 / 构建工具", "uv"),
-    ("STORAGE", "storage", "存储方案", "SQLite + JSON"),
-    ("DEPENDENCY_POLICY", "dependency", "依赖策略", "零运行时依赖"),
-    ("INVARIANTS", "invariants", "架构不变量", "所有请求经统一入口；不自动重放外部副作用"),
-    ("CURRENT_PHASE", "phase", "当前阶段", "P0 初始化"),
-    ("PRD_FILE", "prd", "产品文档文件名", "product-requirements.md"),
-    ("MODULE_RULE", "module_rule", "模块推进规则", "每次只推进 1 个主模块"),
-    ("PHASE_MODEL", "phase_model", "推进模型", "P0 -> P1 -> P2 优先级队列"),
-    ("ARCHIVE_DIR", "archive_dir", "封存内容归档目录名", "legacy-feature-YYYY-MM-DD"),
-    ("COMPACT_CRON_ID", "cron_id", "压缩提醒定时任务 ID（无则填 none）", "none"),
+    ("STORAGE", "storage", "存储方案", "按当前任务决定"),
+    ("DEPENDENCY_POLICY", "dependency", "依赖策略", "新增依赖前说明必要性"),
+    ("INVARIANTS", "invariants", "必须保持的不变量", "外部副作用须有明确授权"),
 ]
 
 
@@ -90,7 +68,7 @@ def collect_values(args: argparse.Namespace) -> dict[str, str]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="规则库初始化：复制模板并替换 A 类变量")
+    ap = argparse.ArgumentParser(description="规则库初始化：创建四个核心控制文件和归档目录，并替换项目变量")
     ap.add_argument("--target", required=True, help="目标项目目录")
     ap.add_argument("--yes", action="store_true", help="不交互，缺失项用示例默认值")
     ap.add_argument("--force", action="store_true", help="覆盖已存在的文件")
@@ -130,6 +108,9 @@ def main() -> int:
         dst.write_text(text, encoding="utf-8", newline="\n")
         created.append(dst_rel)
 
+    # Prepare the historical matrix archive directory during initialization.
+    (target / "docs" / "archive" / "progress").mkdir(parents=True, exist_ok=True)
+
     leftover: list[tuple[str, str]] = []
     for md in target.rglob("*.md"):
         try:
@@ -163,9 +144,8 @@ def main() -> int:
 
     print("✅ A 类变量已全部替换")
     print("\n下一步:")
-    print("  1. B/C 类占位符保留作为填写提示，写到哪清到哪")
-    print("  2. 手工把 01-global 模板并入 ~/.claude（全局层不自动安装）")
-    print("  3. 打开 docs/00-项目概览.md 与 docs/09-任务池.md，补齐项目定义与首批任务")
+    print("  1. 在 CLAUDE.md 填写项目背景和关键决定")
+    print("  2. 在 docs/progress.md 建立全项目任务矩阵")
     return 0
 
 
